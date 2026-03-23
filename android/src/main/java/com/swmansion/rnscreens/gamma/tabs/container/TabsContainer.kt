@@ -252,11 +252,11 @@ internal class TabsContainer(
 
         check(hasPendingOperation) { "[RNScreens] Attempt to update container with empty state and no pending update" }
         check(pendingJsOperation is TabSelectJSOp)
-        val tabChangeOp = pendingJsOperation as TabSelectJSOp
+        val tabSelectOp = pendingJsOperation as TabSelectJSOp
 
         val nextSelectedMenuItemId =
-            checkNotNull(getMenuItemIdForFragment(requireFragmentForScreenKey(tabChangeOp.navState.selectedKey))) {
-                "[RNScreens] Failed to find Menu Item for screenKey: ${tabChangeOp.navState.selectedKey}"
+            checkNotNull(getMenuItemIdForFragment(requireFragmentForScreenKey(tabSelectOp.navState.selectedKey))) {
+                "[RNScreens] Failed to find Menu Item for screenKey: ${tabSelectOp.navState.selectedKey}"
             }
 
         if (bottomNavigationView.selectedItemId != nextSelectedMenuItemId || navState.isEmpty()) {
