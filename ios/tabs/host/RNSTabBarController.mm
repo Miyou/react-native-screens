@@ -255,7 +255,7 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
     return NO;
   }
 
-  return ![self shouldPreventNativeTabChange];
+  return ![self shouldPreventNativeTabSelection];
 }
 
 - (void)tabBarController:(UITabBarController *)tabBarController
@@ -297,7 +297,7 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
 #endif // RNS_MORE_NAVIGATION_CONTROLLER_AVAILABLE
 }
 
-- (BOOL)shouldPreventNativeTabChange
+- (BOOL)shouldPreventNativeTabSelection
 {
   // This handles the tabsHostComponentView nullability
   return [self.tabsHostComponentView experimental_controlNavigationStateInJS] ?: NO;
