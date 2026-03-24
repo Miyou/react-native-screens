@@ -339,7 +339,17 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
   }
 
   RNSLog(@"TabBarCtrl updateSelectedViewController");
+  [self updateSelectedViewControllerInner];
+  _pendingOperation = nil;
+}
 
+/**
+ * NEVER call this method directly. Call the proper function `updateSelectedViewController`
+ *
+ * The logic is extracted to an inner method to correctly manage _pendingOperation cleanup.
+ */
+- (void)updateSelectedViewControllerInner
+{
   UIViewController *_Nonnull currSelectedViewController = self.selectedViewController;
 
   NSString *_Nonnull nextSelectedViewControllerKey = _pendingOperation.selectedScreenKey;
@@ -349,7 +359,9 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
   if ([self isMoreNavigationControllerRequestedByOperation:_pendingOperation]) {
     if (![self isMoreNavigationControllerPresentInTabBar]) {
       // If the controller is not visible atm. we'll crash the app.
-      // TODO: Emit rejection event
+      [self.tabsHostComponentView tabBarController:self
+                             rejectedStateUpdateTo:_pendingOperation
+                                      currentState:_navigationState];
       return;
     }
     nextSelectedViewController = self.moreNavigationController;
@@ -369,10 +381,19 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
       RNSTabsScreenViewController.class,
       nextSelectedViewController.class);
 
+  if (self.rejectStaleNavigationStateUpdates && [self isNavigationStateUpdateStale:_pendingOperation]) {
+    [self.tabsHostComponentView tabBarController:self
+                           rejectedStateUpdateTo:_pendingOperation
+                                    currentState:_navigationState];
+    return;
+  }
+
   if (currSelectedViewController == nextSelectedViewController && _navigationState != nil) {
     // Nothing to do, we don't allow for programmatic repeat selection, unless
     // we're during first render.
-    // TODO: Should we emit here that an update has been rejected?
+    [self.tabsHostComponentView tabBarController:self
+                           rejectedStateUpdateTo:_pendingOperation
+                                    currentState:_navigationState];
     return;
   }
 
@@ -408,7 +429,6 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
   RNSLog(@"Change selected view controller to: %@", nextSelectedViewControllerKey);
   BOOL hasStateProgressed = [self updateSelectedViewControllerTo:nextSelectedViewController
                                                          withKey:nextSelectedViewControllerKey];
-  _pendingOperation = nil;
 
   if (hasStateProgressed) {
     RNSTabsNavigationStateUpdateContext *context =
@@ -515,6 +535,17 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
   return screenKey;
 }
 
+- (BOOL)isNavigationStateUpdateStale:(nullable RNSTabsNavigationState *)newState
+{
+  if (newState == nil) {
+    return YES;
+  } else if (_navigationState == nil) {
+    return NO;
+  } else {
+    return newState.provenance <= _navigationState.provenance;
+  }
+}
+
 #pragma mark-- More Navigation Controller
 
 - (BOOL)canHaveMoreNavigationController
@@ -576,7 +607,7 @@ static NSString *const kMoreNavigationControllerScreenKey = @"moreNavigationCont
 {
 #if RNS_MORE_NAVIGATION_CONTROLLER_AVAILABLE
   [self.moreNavigationController setNavigationBarHidden:YES animated:NO];
-#endif RNS_MORE_NAVIGATION_CONTROLLER_AVAILABLE
+#endif // RNS_MORE_NAVIGATION_CONTROLLER_AVAILABLE
 }
 
 - (void)popToRootInMoreNavigationControllerIfNeededAnimated:(BOOL)isAnimated
